@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.gitignore
+README.md
+README_ENHANCED.md
+QUICKSTART.md
+HOW_TO_REPORT_BUGS.md
+*.md
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

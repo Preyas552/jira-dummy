@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  bug-tracker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:./dev.db
+      - NODE_ENV=production
+    volumes:
+      - ./prisma:/app/prisma
+    restart: unless-stopped

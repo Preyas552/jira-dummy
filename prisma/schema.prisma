@@ -1,0 +1,229 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  avatar    String?
+  role      Role     @default(DEVELOPER)
+  createdAt DateTime @default(now())
+
+  // Relations
+  reportedBugs  Bug[]         @relation("Reporter")
+  assignedBugs  Bug[]         @relation("Assignee")
+  comments      Comment[]
+  workLogs      WorkLog[]
+  notifications Notification[]
+  watchedBugs   Bug[]         @relation("Watchers")
+}
+
+enum Role {
+  ADMIN
+  PRODUCT_OWNER
+  DEVELOPER
+  TESTER
+  VIEWER
+}
+
+model Bug {
+  id          String   @id @default(cuid())
+  key         String   @unique // BUG-123
+  title       String
+  description String
+
+  // Classification
+  type        BugType  @default(BUG)
+  priority    Priority @default(MEDIUM)
+  severity    Severity @default(MAJOR)
+  status      BugStatus @default(TODO)
+
+  // Assignment
+  reporterId  String
+  reporter    User     @relation("Reporter", fields: [reporterId], references: [id])
+  assigneeId  String?
+  assignee    User?    @relation("Assignee", fields: [assigneeId], references: [id])
+
+  // Organization
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  sprintId    String?
+  sprint      Sprint?  @relation(fields: [sprintId], references: [id])
+
+  // Time tracking
+  estimate    Int?     // Story points
+  actualHours Float    @default(0)
+  dueDate     DateTime?
+
+  // Relations
+  labels      Label[]
+  comments    Comment[]
+  attachments Attachment[]
+  workLogs    WorkLog[]
+  history     History[]
+  watchers    User[]   @relation("Watchers")
+
+  // Metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+}
+
+enum BugType {
+  BUG
+  FEATURE
+  IMPROVEMENT
+  TASK
+  EPIC
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Severity {
+  TRIVIAL
+  MINOR
+  MAJOR
+  CRITICAL
+  BLOCKER
+}
+
+enum BugStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  TESTING
+  BLOCKED
+  RESOLVED
+  CLOSED
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  key         String   @unique // PROJ
+  name        String
+  description String?
+
+  bugs        Bug[]
+  sprints     Sprint[]
+  labels      Label[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Sprint {
+  id          String   @id @default(cuid())
+  name        String
+  goal        String?
+  startDate   DateTime
+  endDate     DateTime
+
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  bugs        Bug[]
+
+  createdAt   DateTime @default(now())
+}
+
+model Label {
+  id          String   @id @default(cuid())
+  name        String
+  color       String   // Hex color
+
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  bugs        Bug[]
+
+  @@unique([projectId, name])
+}
+
+model Comment {
+  id          String    @id @default(cuid())
+  content     String
+
+  bugId       String
+  bug         Bug       @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id])
+
+  // Threading
+  parentId    String?
+  parent      Comment?  @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  replies     Comment[] @relation("CommentThread")
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Attachment {
+  id          String   @id @default(cuid())
+  filename    String
+  url         String
+  size        Int
+  mimeType    String
+
+  bugId       String
+  bug         Bug      @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  uploadedBy  String
+  uploadedAt  DateTime @default(now())
+}
+
+model WorkLog {
+  id          String   @id @default(cuid())
+  duration    Int      // minutes
+  description String?
+  date        DateTime
+
+  bugId       String
+  bug         Bug      @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  createdAt   DateTime @default(now())
+}
+
+model History {
+  id          String   @id @default(cuid())
+  field       String
+  oldValue    String?
+  newValue    String?
+
+  bugId       String
+  bug         Bug      @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  changedBy   String
+  changedAt   DateTime @default(now())
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  type        String   // mention, assigned, comment, etc.
+  title       String
+  message     String
+  bugId       String?
+  read        Boolean  @default(false)
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  createdAt   DateTime @default(now())
+}
